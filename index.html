@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SI-RISET UBB — Dashboard Rekap Publikasi & Pengabdian Dosen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <!-- Navbar -->
+  <nav class="bg-indigo-900 text-white shadow-md no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-amber-400 text-indigo-950 font-bold px-3 py-1.5 rounded-lg text-sm">TI UBB</div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">SI-RISET UBB</h1>
+          <p class="text-xs text-indigo-200">Utilitas Rekapitulasi Publikasi Riset & Pengabdian Dosen (BKD / SINTA)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="toggleManualModal(true)" class="bg-indigo-700 hover:bg-indigo-600 text-white text-sm px-3.5 py-2 rounded-lg transition">
+          Manual Penggunaan
+        </button>
+        <button onclick="openFormModal()" class="bg-amber-400 hover:bg-amber-300 text-indigo-950 font-semibold text-sm px-4 py-2 rounded-lg shadow transition">
+          + Tambah Luaran
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+    <!-- Profil Dosen Ringkas -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Profil Akademik Aktif</span>
+        <h2 class="text-xl font-bold text-slate-900 mt-0.5" id="lecturerNameDisplay">Dosen Jurusan Teknologi Informasi — UBB</h2>
+        <p class="text-sm text-slate-500">Prototipe Tugas Perbaikan Aljabar Linear • Ibni Sabil (1102211013)</p>
+      </div>
+      <div class="flex flex-wrap gap-2 no-print">
+        <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+          Ekspor CSV / Excel
+        </button>
+        <button onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
+          Cetak Laporan
+        </button>
+        <button onclick="resetSampleData()" class="border border-slate-300 hover:bg-slate-100 text-slate-600 text-sm px-3 py-2 rounded-lg transition" title="Kembalikan data contoh awal">
+          Reset Contoh
+        </button>
+      </div>
+    </div>
+
+    <!-- Statistik Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-sm text-slate-500">Total Luaran Tercatat</p>
+        <p class="text-3xl font-bold text-indigo-700 mt-1" id="statTotal">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-sm text-slate-500">Jurnal Terindeks SINTA / Scopus</p>
+        <p class="text-3xl font-bold text-emerald-600 mt-1" id="statJurnal">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-sm text-slate-500">Prosiding Seminar</p>
+        <p class="text-3xl font-bold text-amber-600 mt-1" id="statProsiding">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-sm text-slate-500">Pengabdian Masyarakat (PkM)</p>
+        <p class="text-3xl font-bold text-sky-600 mt-1" id="statPkm">0</p>
+      </div>
+    </div>
+
+    <!-- Grafik & Filter -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Grafik -->
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <h3 class="font-semibold text-slate-800 mb-3">Distribusi Luaran per Tahun</h3>
+        <canvas id="pubChart" height="210"></canvas>
+      </div>
+
+      <!-- Filter & Tabel -->
+      <div class="lg:col-span-2 bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 no-print">
+          <h3 class="font-semibold text-slate-800">Daftar Publikasi & Pengabdian</h3>
+          <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+            <input type="text" id="searchInput" oninput="renderTable()" placeholder="Cari judul / jurnal..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm w-full sm:w-48 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="filterKategori" onchange="renderTable()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Kategori</option>
+              <option value="Jurnal Scopus">Jurnal Scopus</option>
+              <option value="Jurnal SINTA">Jurnal SINTA</option>
+              <option value="Prosiding">Prosiding</option>
+              <option value="Pengabdian (PkM)">Pengabdian (PkM)</option>
+            </select>
+            <select id="filterTahun" onchange="renderTable()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="ALL">Semua Tahun</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto flex-1">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <th class="py-2.5 px-3 font-semibold">Tahun</th>
+                <th class="py-2.5 px-3 font-semibold">Judul & Nama Jurnal/Kegiatan</th>
+                <th class="py-2.5 px-3 font-semibold">Kategori</th>
+                <th class="py-2.5 px-3 font-semibold">Peran</th>
+                <th class="py-2.5 px-3 font-semibold text-right no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Form Tambah/Edit -->
+  <div id="formModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50 no-print">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-800" id="modalTitle">Tambah Data Luaran</h3>
+        <button onclick="closeFormModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <form id="pubForm" onsubmit="savePublication(event)" class="space-y-3.5 text-sm">
+        <input type="hidden" id="editId" />
+        <div>
+          <label class="block font-medium text-slate-700 mb-1">Judul Publikasi / Kegiatan *</label>
+          <input type="text" id="judul" required placeholder="Contoh: Penerapan Dekomposisi Matriks pada Kompresi Citra" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Kategori *</label>
+            <select id="kategori" required class="w-full border border-slate-300 rounded-lg px-3 py-2">
+              <option value="Jurnal Scopus">Jurnal Scopus</option>
+              <option value="Jurnal SINTA">Jurnal SINTA</option>
+              <option value="Prosiding">Prosiding</option>
+              <option value="Pengabdian (PkM)">Pengabdian (PkM)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Tahun Terbit *</label>
+            <input type="number" id="tahun" required min="2015" max="2030" value="2026" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Nama Jurnal / Mitra PkM *</label>
+            <input type="text" id="penerbit" required placeholder="Contoh: Jurnal SINTA 2 / Desa Balun Ijuk" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 mb-1">Peran Dosen *</label>
+            <select id="peran" required class="w-full border border-slate-300 rounded-lg px-3 py-2">
+              <option value="Penulis Utama / Ketua">Penulis Utama / Ketua</option>
+              <option value="Penulis Pendamping / Anggota">Penulis Pendamping / Anggota</option>
+              <option value="Penulis Korespondensi">Penulis Korespondensi</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium text-slate-700 mb-1">Tautan DOI / URL Bukti</label>
+          <input type="url" id="link" placeholder="https://doi.org/..." class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeFormModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-semibold">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Manual Penggunaan -->
+  <div id="manualModal" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50 no-print">
+    <div class="bg-white rounded-xl max-w-xl w-full p-6 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-3 mb-4">
+        <h3 class="text-lg font-bold text-slate-800">Manual Penggunaan SI-RISET UBB</h3>
+        <button onclick="toggleManualModal(false)" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <ol class="list-decimal list-inside space-y-2.5 text-sm text-slate-700 leading-relaxed">
+        <li><strong>Melihat Ringkasan Kinerja:</strong> Halaman utama otomatis menghitung total luaran riset, jurnal terindeks, prosiding, dan pengabdian masyarakat beserta grafik tahunan.</li>
+        <li><strong>Menambah Data Publikasi/PkM:</strong> Klik tombol kuning <em>+ Tambah Luaran</em> di pojok kanan atas, isi formulir judul, kategori, tahun, penerbit, peran, dan tautan DOI, lalu klik <em>Simpan Data</em>.</li>
+        <li><strong>Mengubah atau Menghapus Data:</strong> Gunakan tombol <em>Edit</em> atau <em>Hapus</em> di kolom paling kanan pada tabel daftar publikasi.</li>
+        <li><strong>Pencarian & Penyaringan:</strong> Gunakan kotak pencarian judul atau dropdown filter <em>Kategori</em> dan <em>Tahun</em> untuk menyaring data BKD semester tertentu.</li>
+        <li><strong>Unduh Laporan BKD:</strong> Klik <em>Ekspor CSV / Excel</em> untuk mengunduh tabel ke format spreadsheet, atau klik <em>Cetak Laporan</em> untuk menyimpan sebagai PDF.</li>
+      </ol>
+      <div class="mt-5 text-right">
+        <button onclick="toggleManualModal(false)" class="bg-indigo-700 text-white text-sm px-4 py-2 rounded-lg">Mengerti</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'si_riset_ubb_data_v1';
+
+    const defaultData = [
+      {
+        id: 1,
+        judul: 'Pemodelan Matriks Transisi Markov untuk Prediksi Sebaran Mahasiswa Baru',
+        kategori: 'Jurnal SINTA',
+        tahun: 2026,
+        penerbit: 'Jurnal Teknologi Informasi & Ilmu Komputer (SINTA 2)',
+        peran: 'Penulis Utama / Ketua',
+        link: 'https://sinta.kemdikbud.go.id'
+      },
+      {
+        id: 2,
+        judul: 'Implementasi Singular Value Decomposition (SVD) pada Sistem Rekomendasi',
+        kategori: 'Jurnal Scopus',
+        tahun: 2025,
+        penerbit: 'IEEE Access / International Journal',
+        peran: 'Penulis Korespondensi',
+        link: 'https://doi.org/10.1109/example'
+      },
+      {
+        id: 3,
+        judul: 'Pelatihan Digitalisasi Administrasi Desa Berbasis Cloud di Bangka Tengah',
+        kategori: 'Pengabdian (PkM)',
+        tahun: 2026,
+        penerbit: 'Desa Balun Ijuk, Kab. Bangka',
+        peran: 'Penulis Utama / Ketua',
+        link: 'https://ubb.ac.id'
+      },
+      {
+        id: 4,
+        judul: 'Analisis Eigenvalue pada Jaringan Transportasi Pulau Bangka',
+        kategori: 'Prosiding',
+        tahun: 2024,
+        penerbit: 'Seminar Nasional Teknologi Informasi (SNTI)',
+        peran: 'Penulis Pendamping / Anggota',
+        link: 'https://scholar.google.com'
+      }
+    ];
+
+    let publications = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData;
+    let chartInstance = null;
+
+    function syncStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(publications));
+      updateYearOptions();
+      updateStats();
+      renderChart();
+      renderTable();
+    }
+
+    function updateYearOptions() {
+      const select = document.getElementById('filterTahun');
+      const currentVal = select.value;
+      const years = [...new Set(publications.map(p => p.tahun))].sort((a, b) => b - a);
+      select.innerHTML = '<option value="ALL">Semua Tahun</option>' +
+        years.map(y => `<option value="${y}">${y}</option>`).join('');
+      if (years.includes(Number(currentVal))) select.value = currentVal;
+    }
+
+    function updateStats() {
+      document.getElementById('statTotal').textContent = publications.length;
+      document.getElementById('statJurnal').textContent = publications.filter(p => p.kategori.includes('Jurnal')).length;
+      document.getElementById('statProsiding').textContent = publications.filter(p => p.kategori === 'Prosiding').length;
+      document.getElementById('statPkm').textContent = publications.filter(p => p.kategori.includes('Pengabdian')).length;
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('pubChart').getContext('2d');
+      const yearCounts = {};
+      publications.forEach(p => {
+        yearCounts[p.tahun] = (yearCounts[p.tahun] || 0) + 1;
+      });
+      const labels = Object.keys(yearCounts).sort();
+      const data = labels.map(y => yearCounts[y]);
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Jumlah Luaran',
+            data,
+            backgroundColor: '#4338ca',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+    }
+
+    function renderTable() {
+      const keyword = document.getElementById('searchInput').value.toLowerCase();
+      const kat = document.getElementById('filterKategori').value;
+      const thn = document.getElementById('filterTahun').value;
+
+      const filtered = publications.filter(p => {
+        const matchKey = p.judul.toLowerCase().includes(keyword) || p.penerbit.toLowerCase().includes(keyword);
+        const matchKat = kat === 'ALL' || p.kategori === kat;
+        const matchThn = thn === 'ALL' || String(p.tahun) === thn;
+        return matchKey && matchKat && matchThn;
+      }).sort((a, b) => b.tahun - a.tahun);
+
+      const tbody = document.getElementById('tableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">Tidak ada data yang sesuai filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-semibold text-slate-700">${p.tahun}</td>
+          <td class="py-3 px-3">
+            <div class="font-medium text-slate-900">${p.judul}</div>
+            <div class="text-xs text-slate-500">${p.penerbit} ${p.link ? `• <a href="${p.link}" target="_blank" class="text-indigo-600 hover:underline">Buka Tautan</a>` : ''}</div>
+          </td>
+          <td class="py-3 px-3">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">${p.kategori}</span>
+          </td>
+          <td class="py-3 px-3 text-slate-600 text-xs">${p.peran}</td>
+          <td class="py-3 px-3 text-right whitespace-nowrap no-print">
+            <button onclick="editPublication(${p.id})" class="text-indigo-600 hover:underline text-xs font-medium mr-2">Edit</button>
+            <button onclick="deletePublication(${p.id})" class="text-rose-600 hover:underline text-xs font-medium">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openFormModal() {
+      document.getElementById('pubForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('modalTitle').textContent = 'Tambah Data Luaran';
+      document.getElementById('formModal').classList.remove('hidden');
+      document.getElementById('formModal').classList.add('flex');
+    }
+
+    function closeFormModal() {
+      document.getElementById('formModal').classList.add('hidden');
+      document.getElementById('formModal').classList.remove('flex');
+    }
+
+    function savePublication(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editId').value;
+      const item = {
+        id: editId ? Number(editId) : Date.now(),
+        judul: document.getElementById('judul').value.trim(),
+        kategori: document.getElementById('kategori').value,
+        tahun: Number(document.getElementById('tahun').value),
+        penerbit: document.getElementById('penerbit').value.trim(),
+        peran: document.getElementById('peran').value,
+        link: document.getElementById('link').value.trim()
+      };
+
+      if (editId) {
+        publications = publications.map(p => p.id === Number(editId) ? item : p);
+      } else {
+        publications.unshift(item);
+      }
+      closeFormModal();
+      syncStorage();
+    }
+
+    function editPublication(id) {
+      const item = publications.find(p => p.id === id);
+      if (!item) return;
+      document.getElementById('editId').value = item.id;
+      document.getElementById('judul').value = item.judul;
+      document.getElementById('kategori').value = item.kategori;
+      document.getElementById('tahun').value = item.tahun;
+      document.getElementById('penerbit').value = item.penerbit;
+      document.getElementById('peran').value = item.peran;
+      document.getElementById('link').value = item.link || '';
+      document.getElementById('modalTitle').textContent = 'Edit Data Luaran';
+      document.getElementById('formModal').classList.remove('hidden');
+      document.getElementById('formModal').classList.add('flex');
+    }
+
+    function deletePublication(id) {
+      if (!confirm('Hapus data publikasi ini?')) return;
+      publications = publications.filter(p => p.id !== id);
+      syncStorage();
+    }
+
+    function resetSampleData() {
+      if (!confirm('Kembalikan data ke contoh awal?')) return;
+      publications = [...defaultData];
+      syncStorage();
+    }
+
+    function exportToCSV() {
+      const headers = ['Tahun', 'Judul', 'Kategori', 'Penerbit/Mitra', 'Peran', 'Tautan'];
+      const rows = publications.map(p => [
+        p.tahun,
+        `"${p.judul.replace(/"/g, '""')}"`,
+        `"${p.kategori}"`,
+        `"${p.penerbit.replace(/"/g, '""')}"`,
+        `"${p.peran}"`,
+        `"${p.link || ''}"`
+      ]);
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', 'Rekap_Publikasi_Dosen_UBB.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function toggleManualModal(show) {
+      const modal = document.getElementById('manualModal');
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    syncStorage();
+  </script>
+</body>
+</html>
